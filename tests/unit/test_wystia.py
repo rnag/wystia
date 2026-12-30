@@ -256,3 +256,84 @@ def test_upload_response_methods(mock_video_id):
 
     log.debug('Video Upload Response object: %r', ur)
     assert repr(ur).startswith(UploadResponse.__name__ + '(')
+
+
+def test_media_and_video_with_tags():
+    base_payload = {
+        'id': 113495448,
+        'name': 'Blep',
+        'type': 'Video',
+        'archived': False,
+        'created': '2023-12-22T19:27:51+00:00',
+        'updated': '2023-12-22T19:27:52+00:00',
+        'duration': 1583.04,
+        'hashed_id': 'd8wh65z917',
+        'description': '',
+        'progress': 0.14285714285714285,
+        'status': 'queued',
+        'thumbnail': {
+            'url': 'https://embed-ssl.wistia.com/deliveries/abc.jpg',
+            'width': 200,
+            'height': 120,
+        },
+        'tags': [],
+    }
+
+    for model_cls in (Media, Video):
+        obj = model_cls.from_dict(base_payload)
+        assert obj.tags == []
+        assert 'tags' not in obj.to_dict()
+
+        obj_str_tags = model_cls.from_dict(
+            {**base_payload, 'tags': ['intro', 'demo']}
+        )
+        assert obj_str_tags.tags == ['intro', 'demo']
+
+        obj_dict_tags = model_cls.from_dict(
+            {**base_payload, 'tags': [{'name': 'intro'}]}
+        )
+        assert obj_dict_tags.tags == [{'name': 'intro'}]
+
+        obj_null_tags = model_cls.from_dict({**base_payload, 'tags': None})
+        assert obj_null_tags.tags is None
+
+
+def test_update_video_with_tags(mocker):
+    thumb_url = (
+        'https://embed-ssl.wistia.com/deliveries/'
+        '955004dbcdfd7aef4f136c28c495f0df.jpg'
+        '?image_crop_resized=200x120&video_still_time=791'
+    )
+    response_payload = {
+        'id': 113495448,
+        'name': 'Blep',
+        'type': 'Video',
+        'archived': False,
+        'created': '2023-12-22T19:27:51+00:00',
+        'updated': '2023-12-22T19:27:52+00:00',
+        'duration': 1583.04,
+        'hashed_id': 'd8wh65z917',
+        'description': '',
+        'progress': 0.14285714285714285,
+        'status': 'queued',
+        'thumbnail': {
+            'url': thumb_url,
+            'width': 200,
+            'height': 120,
+        },
+        'tags': [],
+    }
+
+    mock_resp = Mock()
+    mock_resp.json.return_value = response_payload
+    mock_session = Mock()
+    mock_session.put.return_value = mock_resp
+    mocker.patch.object(WistiaDataApi, 'session', return_value=mock_session)
+
+    vd = WistiaDataApi.update_video(
+        'd8wh65z917',
+        thumbnail_media_id='thumb123'
+    )
+    assert isinstance(vd, Video)
+    assert vd.hashed_id == 'd8wh65z917'
+    assert vd.tags == []

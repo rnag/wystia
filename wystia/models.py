@@ -174,6 +174,7 @@ class Media(JSONListWizard, metaclass=display_with_pformat):
     embed_code: str = json_field('', repr=False, dump=False, default=None)
     assets: list[Asset] = None
     section: str | None = None
+    tags: list[Any] | None = field(default_factory=list)
 
     def __post_init__(self):
         # Media (video) titles seem to include encoded characters
